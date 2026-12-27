@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+third_party/onnxruntime/
+models/*.onnx
+data/generated/
+results/

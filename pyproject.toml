@@ -1,0 +1,17 @@
+[project]
+name = "inferencebench"
+version = "0.1.0"
+description = "Reproducible Python and C++ ONNX inference comparison"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=2.0,<3",
+  "onnxruntime==1.31.0",
+  "Pillow>=11,<13",
+]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
