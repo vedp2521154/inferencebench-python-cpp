@@ -1,6 +1,6 @@
 # InferenceBench
 
-InferenceBench is a Python and C++ ONNX inference benchmarking project. **Milestone 1 implementation is ready:** both language runners are set up to run the same pretrained SqueezeNet model and prepared input tensor, then compare all 1,000 output scores and the top-1 prediction. The end-to-end agreement check still needs to execute on a machine that allows the compiled C++ program to run.
+InferenceBench is a Python and C++ ONNX inference benchmarking project. **Milestone 1 is verified:** both language runners run the same pretrained SqueezeNet model and prepared input tensor, then compare all 1,000 output scores and the top-1 prediction.
 
 ## Milestone 1 quick start
 
@@ -18,7 +18,7 @@ For your own image, use `python scripts/run_milestone1.py --image path/to/image.
 
 The command succeeds only if the model and header hashes match, both runners complete, output names and shapes match, all scores are finite and close within `atol=rtol=1e-4`, and the top-1 indices match. If any check fails, it exits nonzero.
 
-**Local verification status:** on this development machine the C++ source compiles and Python inference runs, but Windows Application Control blocks execution of the freshly built `.exe` (`WinError 4551`). The Python–C++ agreement check therefore needs to pass on an allowed machine or the Windows CI workflow before Milestone 1 can be called fully verified.
+**Verification:** the [Windows CI run](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52141106508) built and ran both implementations successfully. Both returned top-1 index `111` for the generated smoke-test input; the maximum absolute difference across 1,000 scores was `2.7671052e-10`. On this development machine Windows Application Control blocks the freshly built `.exe` (`WinError 4551`), so local end-to-end execution remains unavailable here.
 
 ## Model and input
 
