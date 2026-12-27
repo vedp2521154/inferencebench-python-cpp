@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -35,6 +37,25 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def download(url: str, destination: Path) -> None:
+    for attempt in range(4):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "InferenceBench/0.1"})
+            with urllib.request.urlopen(request, timeout=30) as response, destination.open("wb") as output:
+                while chunk := response.read(1024 * 1024):
+                    output.write(chunk)
+            return
+        except urllib.error.HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 3:
+                raise
+            print(f"Temporary HTTP {error.code}; retrying download")
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            print("Temporary network error; retrying download")
+        time.sleep(2 ** attempt)
+
+
 def main() -> None:
     for relative, url, expected in ASSETS:
         destination = ROOT / relative
@@ -42,7 +63,7 @@ def main() -> None:
         if not destination.exists() or sha256(destination) != expected:
             print(f"Downloading {relative}")
             temporary = destination.with_suffix(destination.suffix + ".download")
-            urllib.request.urlretrieve(url, temporary)
+            download(url, temporary)
             if sha256(temporary) != expected:
                 temporary.unlink()
                 raise ValueError(f"SHA-256 mismatch for {relative}")
