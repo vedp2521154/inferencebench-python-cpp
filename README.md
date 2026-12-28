@@ -1,6 +1,6 @@
 # InferenceBench
 
-InferenceBench is a Python and C++ ONNX inference benchmarking project. **Milestone 1 is verified:** both language runners run the same pretrained SqueezeNet model and prepared input tensor, then compare all 1,000 output scores and the top-1 prediction.
+InferenceBench is a Python and C++ ONNX inference benchmarking project. **Milestone 1 is verified:** both language runners run the same pretrained SqueezeNet model and prepared input tensor, then compare all 1,000 output scores and the top-1 prediction. Milestone 2 adds warm-up, repeated inference timing, process-memory sampling, and JSON/CSV reports.
 
 ## Milestone 1 quick start
 
@@ -30,4 +30,27 @@ The command succeeds only if the model and header hashes match, both runners com
 ## Project plan
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the target design and all five milestones. Performance numbers are deliberately absent from Milestone 1; fair timing, memory measurement, and repeatable reports belong to later milestones.
+
+## Milestone 2 benchmark
+
+After installing the package as above, run a short check with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_milestone2.py --config configs\smoke.json
+```
+
+For a longer run, omit `--config` to use `configs/default.json` (10 warm-up calls and 100 measured calls per runner). Pass `--image path/to/image.jpg` for another input. The command downloads and verifies assets, prepares one shared tensor, builds the C++ runner, then benchmarks Python and C++ sequentially. On this development PC, Windows Application Control still blocks the locally built C++ executable; the GitHub Actions workflow runs the complete check on a Windows runner.
+
+Each run creates a new `results/benchmark-<UTC timestamp>/` directory with:
+
+| File | Meaning |
+| --- | --- |
+| `run_config.json` | Exact run settings, model/input hashes, machine details, and timing definition |
+| `python.json`, `cpp.json` | Raw per-call nanosecond latencies and the final prediction scores |
+| `summary.json`, `summary.csv` | p50/p95/p99, mean latency, throughput, and sampled memory for both runners |
+| `python.log`, `cpp.log` | Runner console output |
+
+**Measurement rules:** the model and tensor are loaded before timing. Warm-up calls are excluded. Each latency sample surrounds one blocking ONNX Runtime inference call on an already prepared tensor. Throughput is `measured requests / measured wall time`, with one image per request in this model. p50/p95/p99 use NumPy's linear percentile interpolation. The orchestrator samples each process's RSS/working set every 5 ms by default, from after model load through warm-up and measurement; this is an observed process-memory peak, not exact model memory or a guaranteed instantaneous peak.
+
+The generated input is useful for reproducible smoke checks, not model accuracy measurement. This model has fixed batch size 1, and one benchmark run is not enough to claim a language is universally faster. Repeated experiments, batch/thread settings, and interpretation belong to Milestone 3.
 

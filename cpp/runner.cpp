@@ -3,6 +3,7 @@
 #include "onnxruntime_c_api.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -12,6 +13,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -27,7 +29,18 @@ struct Args {
   fs::path tensor = "data/generated/input.bin";
   fs::path output = "results/cpp.json";
   fs::path ort_lib;
+  fs::path ready_file;
+  fs::path start_file;
+  fs::path done_file;
+  int warmup = 0;
+  int iterations = 1;
 };
+
+int parse_count(const std::string& value, int minimum) {
+  const long long parsed = std::stoll(value);
+  if (parsed < minimum || parsed > 1000000) throw std::runtime_error("Invalid run count: " + value);
+  return static_cast<int>(parsed);
+}
 
 Args parse_args(int argc, char** argv) {
   Args args;
@@ -38,10 +51,30 @@ Args parse_args(int argc, char** argv) {
     else if (key == "--tensor") args.tensor = argv[i + 1];
     else if (key == "--output") args.output = argv[i + 1];
     else if (key == "--ort-lib") args.ort_lib = argv[i + 1];
+    else if (key == "--ready-file") args.ready_file = argv[i + 1];
+    else if (key == "--start-file") args.start_file = argv[i + 1];
+    else if (key == "--done-file") args.done_file = argv[i + 1];
+    else if (key == "--warmup") args.warmup = parse_count(argv[i + 1], 0);
+    else if (key == "--iterations") args.iterations = parse_count(argv[i + 1], 1);
     else throw std::runtime_error("Unknown option: " + key);
   }
   if (args.ort_lib.empty()) throw std::runtime_error("--ort-lib must point to the ONNX Runtime library");
+  if (args.ready_file.empty() != args.start_file.empty()) {
+    throw std::runtime_error("--ready-file and --start-file must be provided together");
+  }
   return args;
+}
+
+void wait_for_start(const Args& args) {
+  if (args.ready_file.empty()) return;
+  std::ofstream ready(args.ready_file);
+  if (!ready) throw std::runtime_error("Cannot write ready file");
+  ready.close();
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+  while (!fs::exists(args.start_file)) {
+    if (std::chrono::steady_clock::now() >= deadline) throw std::runtime_error("Timed out waiting for start signal");
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
 }
 
 class OrtLibrary {
@@ -148,9 +181,30 @@ int run(const Args& args) {
     const char* input_names[] = {input_name};
     const char* output_names[] = {output_name};
     const OrtValue* inputs[] = {input};
-    OrtValue* outputs[] = {nullptr};
-    check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, outputs));
-    output = outputs[0];
+    wait_for_start(args);
+    for (int i = 0; i < args.warmup; ++i) {
+      OrtValue* warm_output = nullptr;
+      check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &warm_output));
+      api->ReleaseValue(warm_output);
+    }
+    std::vector<int64_t> latencies_ns;
+    latencies_ns.reserve(args.iterations);
+    const auto measured_start = std::chrono::steady_clock::now();
+    for (int i = 0; i < args.iterations; ++i) {
+      OrtValue* next_output = nullptr;
+      const auto start = std::chrono::steady_clock::now();
+      check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &next_output));
+      const auto end = std::chrono::steady_clock::now();
+      latencies_ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
+      if (output) api->ReleaseValue(output);
+      output = next_output;
+    }
+    const auto measured_wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - measured_start).count();
+    if (!args.done_file.empty()) {
+      std::ofstream done(args.done_file);
+      if (!done) throw std::runtime_error("Cannot write done file");
+    }
     check(api, api->GetTensorTypeAndShape(output, &output_info));
     ONNXTensorElementDataType type;
     check(api, api->GetTensorElementType(output_info, &type));
@@ -170,7 +224,7 @@ int run(const Args& args) {
     if (!args.output.parent_path().empty()) fs::create_directories(args.output.parent_path());
     std::ofstream json(args.output);
     if (!json) throw std::runtime_error("Cannot write output: " + args.output.string());
-    json << "{\n  \"schema_version\": 1,\n  \"runner\": \"cpp\",\n"
+    json << "{\n  \"schema_version\": 2,\n  \"runner\": \"cpp\",\n"
          << "  \"ort_version\": \"" << library.version() << "\",\n"
          << "  \"input_name\": \"" << input_name << "\",\n"
          << "  \"output_name\": \"" << output_name << "\",\n"
@@ -179,7 +233,10 @@ int run(const Args& args) {
     json << "],\n  \"top1_index\": " << top1 << ",\n  \"scores\": [";
     json << std::setprecision(9);
     for (size_t i = 0; i < count; ++i) json << (i ? ", " : "") << scores[i];
-    json << "]\n}\n";
+    json << "],\n  \"warmup_runs\": " << args.warmup
+         << ",\n  \"iterations\": " << args.iterations << ",\n  \"latencies_ns\": [";
+    for (size_t i = 0; i < latencies_ns.size(); ++i) json << (i ? ", " : "") << latencies_ns[i];
+    json << "],\n  \"measured_wall_ns\": " << measured_wall_ns << "\n}\n";
     std::cout << "C++ top-1 class index: " << top1 << " -> " << args.output << '\n';
   } catch (...) {
     if (output_info) api->ReleaseTensorTypeAndShapeInfo(output_info);

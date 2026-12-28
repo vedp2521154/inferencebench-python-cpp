@@ -1,4 +1,4 @@
-name: Milestone 1 inference agreement
+name: Inference smoke checks
 
 on:
   push:
@@ -17,3 +17,10 @@ jobs:
         run: python -m pip install -e .
       - name: Run Python and C++ inference agreement check
         run: python scripts/run_milestone1.py
+      - name: Run milestone 2 smoke benchmark
+        run: python scripts/run_milestone2.py --config configs/smoke.json
+      - name: Save benchmark artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone2-smoke-results
+          path: results/benchmark-*/

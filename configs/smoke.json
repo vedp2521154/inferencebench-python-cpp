@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "warmup_runs": 3,
+  "iterations": 12,
+  "sample_interval_ms": 5
+}
