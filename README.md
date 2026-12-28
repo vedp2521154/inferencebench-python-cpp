@@ -46,6 +46,7 @@ Each run creates a new `results/benchmark-<UTC timestamp>/` directory with:
 | File | Meaning |
 | --- | --- |
 | `run_config.json` | Exact run settings, model/input hashes, machine details, and timing definition |
+| `input.bin`, `input_manifest.json` | Exact prepared tensor used by both runners and its preprocessing record |
 | `python.json`, `cpp.json` | Raw per-call nanosecond latencies and the final prediction scores |
 | `summary.json`, `summary.csv` | p50/p95/p99, mean latency, throughput, and sampled memory for both runners |
 | `python.log`, `cpp.log` | Runner console output |

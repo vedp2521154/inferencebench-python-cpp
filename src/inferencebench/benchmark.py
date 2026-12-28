@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import threading
@@ -167,12 +168,17 @@ def main() -> None:
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run_dir = args.output_dir.resolve() if args.output_dir else ROOT / "results" / f"benchmark-{run_id}"
     run_dir.mkdir(parents=True, exist_ok=False)
+    saved_tensor = run_dir / "input.bin"
+    shutil.copyfile(tensor, saved_tensor)
+    manifest = tensor.with_suffix(".json")
+    if manifest.exists():
+        shutil.copyfile(manifest, run_dir / "input_manifest.json")
     metadata = {
         "schema_version": 1,
         "run_id": run_id,
         "config": config,
         "model": {"path": str(model), "sha256": file_hash(model)},
-        "tensor": {"path": str(tensor), "sha256": file_hash(tensor)},
+        "tensor": {"path": str(saved_tensor), "source_path": str(tensor), "sha256": file_hash(saved_tensor)},
         "environment": {
             "platform": platform.platform(),
             "processor": platform.processor(),
@@ -187,7 +193,7 @@ def main() -> None:
         "percentile_method": "NumPy linear interpolation",
     }
     (run_dir / "run_config.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-    common = ["--model", str(model), "--tensor", str(tensor)]
+    common = ["--model", str(model), "--tensor", str(saved_tensor)]
     python_result, python_memory = run_child("python", [sys.executable, "-m", "inferencebench.python_runner", *common], run_dir, config)
     cpp_result, cpp_memory = run_child("cpp", [str(cpp), "--ort-lib", str(library), *common], run_dir, config)
     comparison = compare(run_dir / "python.json", run_dir / "cpp.json")
