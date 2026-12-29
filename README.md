@@ -14,6 +14,8 @@ py -3.11 -m venv .venv
 
 The demo runs four smoke checks in order: Python/C++ output agreement, a short benchmark, a dynamic-batch/thread/concurrency experiment, and an FP32-versus-INT8 experiment. It stops on a failed check. Results go to timestamped directories under `results/`; SVG charts go to `results/demo-charts/`. Run the [full Milestone 3](#milestone-3-fair-comparison) and [full Milestone 4](#milestone-4-int8-optimization) commands for the reported repetitions and sample counts. The [Windows CI release-demo run](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52444128185) passed on a fresh checkout and saved its raw results and charts as an artifact.
 
+If Windows Application Control blocks the C++ executable or ONNX native module, run `python scripts/run_demo.py --python-only`. This verifies the pinned model, preprocessing, Python FP32 inference, and 20 timed requests locally. It writes your measurements to `results/local-python-demo/summary.json` and renders **published CI example charts** separately under `results/local-python-demo/example-charts/`. It does not claim a local Python/C++ or INT8 comparison; use the linked CI run for those checks.
+
 ### Example findings
 
 These charts come from the full Windows CI experiments, not the shorter demo. Regenerate them from the checked-in CSV snapshots with:
