@@ -69,7 +69,14 @@ def run_child(name: str, command: list[str], run_dir: Path, config: dict) -> tup
         "--done-file", str(done),
         "--output", str(run_dir / f"{name}.json"),
     ]
-    child = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    log_path = run_dir / f"{name}.log"
+    log_stream = log_path.open("w", encoding="utf-8", errors="replace")
+    child = subprocess.Popen(command, cwd=ROOT, stdout=log_stream, stderr=subprocess.STDOUT)
+
+    def read_log() -> str:
+        log_stream.close()
+        return log_path.read_text(encoding="utf-8", errors="replace")
+
     stop = threading.Event()
     sampler: threading.Thread | None = None
     samples: list[int] = []
@@ -77,8 +84,7 @@ def run_child(name: str, command: list[str], run_dir: Path, config: dict) -> tup
         deadline = time.monotonic() + 120
         while not ready.exists():
             if child.poll() is not None:
-                output, _ = child.communicate()
-                raise RuntimeError(f"{name} exited before loading:\n{output}")
+                raise RuntimeError(f"{name} exited before loading:\n{read_log()}")
             if time.monotonic() >= deadline:
                 raise TimeoutError(f"{name} did not signal ready")
             time.sleep(0.01)
@@ -95,18 +101,16 @@ def run_child(name: str, command: list[str], run_dir: Path, config: dict) -> tup
         deadline = time.monotonic() + 120
         while not done.exists():
             if child.poll() is not None:
-                output, _ = child.communicate()
-                raise RuntimeError(f"{name} exited during benchmark:\n{output}")
+                raise RuntimeError(f"{name} exited during benchmark:\n{read_log()}")
             if time.monotonic() >= deadline:
                 child.kill()
-                output, _ = child.communicate()
-                (run_dir / f"{name}.log").write_text(output, encoding="utf-8")
-                raise TimeoutError(f"{name} benchmark timed out; runner output:\n{output}")
+                child.wait()
+                raise TimeoutError(f"{name} benchmark timed out; runner output:\n{read_log()}")
             time.sleep(0.005)
         stop.set()
         sampler.join(timeout=2)
-        output, _ = child.communicate(timeout=30)
-        (run_dir / f"{name}.log").write_text(output, encoding="utf-8")
+        child.wait(timeout=30)
+        output = read_log()
         if child.returncode:
             raise RuntimeError(f"{name} failed with exit code {child.returncode}:\n{output}")
         result = json.loads((run_dir / f"{name}.json").read_text(encoding="utf-8"))
@@ -126,7 +130,8 @@ def run_child(name: str, command: list[str], run_dir: Path, config: dict) -> tup
             sampler.join(timeout=2)
         if child.poll() is None:
             child.kill()
-            child.communicate()
+            child.wait()
+        log_stream.close()
         for marker in (ready, start, done):
             marker.unlink(missing_ok=True)
 
