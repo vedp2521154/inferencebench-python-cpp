@@ -53,5 +53,20 @@ Each run creates a new `results/benchmark-<UTC timestamp>/` directory with:
 
 **Measurement rules:** the model and tensor are loaded before timing. Warm-up calls are excluded. Each latency sample surrounds one blocking ONNX Runtime inference call on an already prepared tensor. Throughput is `measured requests / measured wall time`, with one image per request in this model. p50/p95/p99 use NumPy's linear percentile interpolation. The orchestrator samples each process's RSS/working set every 5 ms by default, from after model load through warm-up and measurement; this is an observed process-memory peak, not exact model memory or a guaranteed instantaneous peak.
 
-The generated input is useful for reproducible smoke checks, not model accuracy measurement. This model has fixed batch size 1, and one benchmark run is not enough to claim a language is universally faster. Repeated experiments, batch/thread settings, and interpretation belong to Milestone 3.
+The generated input is useful for reproducible smoke checks, not model accuracy measurement. The original model used here has fixed batch size 1. One benchmark run is not enough to claim a language is universally faster; Milestone 3 provides repeated experiments with a separately validated dynamic-batch model.
+
+## Milestone 3 fair comparison
+
+Install the model-export extra and run the experiment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[model]"
+.\.venv\Scripts\python.exe scripts\run_milestone3.py
+```
+
+This generates and validates a dynamic-batch variant of the pinned SqueezeNet model, then tests batch sizes 1/2/4, ONNX Runtime intra-op thread counts 1/2, and request concurrency 1/2, with three complete repetitions per condition. Use `--config configs/milestone3-smoke.json` for a shorter CI-style check. The generated model changes only the symbolic input/output batch dimension; the build script verifies that batches 1/2/4 match repeated original-model outputs within the stated numerical tolerance. The original model and Milestones 1–2 remain available.
+
+Each run creates `results/experiment-<UTC timestamp>/` with the exact batch input tensors, model transformation metadata, `run_config.json`, raw per-request JSON files, `measurements.csv` for every repetition, `summary.csv`/`summary.json` with medians and throughput ranges, and a readable `report.md`. Python and C++ run on the same machine with the same model, tensors, settings, and ONNX Runtime CPU provider. Runner order alternates across repetitions. Concurrent requests use worker threads sharing one session per process. Throughput is computed from the complete measured interval; batch latency and images/second are reported separately.
+
+The smoke experiment is a validation workload, not a published hardware ranking. CI machines vary; generated inputs repeat one image; process memory is sampled and can miss short peaks. The report lists these limits beside the measured values. This machine's Windows Application Control may block local C++ execution, so the GitHub Actions result is the end-to-end verification here.
 

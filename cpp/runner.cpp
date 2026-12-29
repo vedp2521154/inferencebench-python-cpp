@@ -3,14 +3,17 @@
 #include "onnxruntime_c_api.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -34,6 +37,9 @@ struct Args {
   fs::path done_file;
   int warmup = 0;
   int iterations = 1;
+  int batch_size = 1;
+  int intra_threads = 1;
+  int concurrency = 1;
 };
 
 int parse_count(const std::string& value, int minimum) {
@@ -56,12 +62,16 @@ Args parse_args(int argc, char** argv) {
     else if (key == "--done-file") args.done_file = argv[i + 1];
     else if (key == "--warmup") args.warmup = parse_count(argv[i + 1], 0);
     else if (key == "--iterations") args.iterations = parse_count(argv[i + 1], 1);
+    else if (key == "--batch-size") args.batch_size = parse_count(argv[i + 1], 1);
+    else if (key == "--intra-threads") args.intra_threads = parse_count(argv[i + 1], 1);
+    else if (key == "--concurrency") args.concurrency = parse_count(argv[i + 1], 1);
     else throw std::runtime_error("Unknown option: " + key);
   }
   if (args.ort_lib.empty()) throw std::runtime_error("--ort-lib must point to the ONNX Runtime library");
   if (args.ready_file.empty() != args.start_file.empty()) {
     throw std::runtime_error("--ready-file and --start-file must be provided together");
   }
+  if (args.concurrency > args.iterations) throw std::runtime_error("Concurrency exceeds iteration count");
   return args;
 }
 
@@ -126,13 +136,13 @@ void check(const OrtApi* api, OrtStatus* status) {
   }
 }
 
-std::vector<float> read_tensor(const fs::path& path) {
+std::vector<float> read_tensor(const fs::path& path, int batch_size) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
   if (!file) throw std::runtime_error("Cannot open tensor: " + path.string());
   const auto bytes = file.tellg();
-  constexpr size_t count = 1 * 3 * 224 * 224;
+  const size_t count = static_cast<size_t>(batch_size) * 3 * 224 * 224;
   if (bytes != static_cast<std::streamoff>(count * sizeof(float))) {
-    throw std::runtime_error("Expected a 1x3x224x224 float32 tensor");
+    throw std::runtime_error("Tensor size does not match batch x 3 x 224 x 224 float32");
   }
   std::vector<float> values(count);
   file.seekg(0);
@@ -142,7 +152,7 @@ std::vector<float> read_tensor(const fs::path& path) {
 }
 
 int run(const Args& args) {
-  auto values = read_tensor(args.tensor);
+  auto values = read_tensor(args.tensor, args.batch_size);
   OrtLibrary library(args.ort_lib);
   const OrtApi* api = library.api();
   OrtEnv* env = nullptr;
@@ -159,7 +169,7 @@ int run(const Args& args) {
   try {
     check(api, api->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "inferencebench", &env));
     check(api, api->CreateSessionOptions(&options));
-    check(api, api->SetIntraOpNumThreads(options, 1));
+    check(api, api->SetIntraOpNumThreads(options, args.intra_threads));
     check(api, api->SetInterOpNumThreads(options, 1));
 #ifdef _WIN32
     const auto model_path = args.model.wstring();
@@ -175,7 +185,7 @@ int run(const Args& args) {
     check(api, api->SessionGetInputName(session, 0, allocator, &input_name));
     check(api, api->SessionGetOutputName(session, 0, allocator, &output_name));
     check(api, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory));
-    const int64_t shape[] = {1, 3, 224, 224};
+    const int64_t shape[] = {args.batch_size, 3, 224, 224};
     check(api, api->CreateTensorWithDataAsOrtValue(memory, values.data(),
         values.size() * sizeof(float), shape, 4, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &input));
     const char* input_names[] = {input_name};
@@ -187,24 +197,60 @@ int run(const Args& args) {
       check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &warm_output));
       api->ReleaseValue(warm_output);
     }
-    std::vector<int64_t> latencies_ns;
-    latencies_ns.reserve(args.iterations);
-    const auto measured_start = std::chrono::steady_clock::now();
-    for (int i = 0; i < args.iterations; ++i) {
-      OrtValue* next_output = nullptr;
-      const auto start = std::chrono::steady_clock::now();
-      check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &next_output));
-      const auto end = std::chrono::steady_clock::now();
-      latencies_ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
-      if (output) api->ReleaseValue(output);
-      output = next_output;
+    std::vector<int64_t> latencies_ns(args.iterations);
+    int64_t measured_wall_ns = 0;
+    if (args.concurrency == 1) {
+      const auto measured_start = std::chrono::steady_clock::now();
+      for (int i = 0; i < args.iterations; ++i) {
+        OrtValue* next_output = nullptr;
+        const auto start = std::chrono::steady_clock::now();
+        check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &next_output));
+        const auto end = std::chrono::steady_clock::now();
+        latencies_ns[i] = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+        if (output) api->ReleaseValue(output);
+        output = next_output;
+      }
+      measured_wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+          std::chrono::steady_clock::now() - measured_start).count();
+    } else {
+      std::atomic<int> ready_count{0};
+      std::atomic<bool> begin{false};
+      std::mutex error_mutex;
+      std::exception_ptr worker_error;
+      std::vector<std::thread> workers;
+      workers.reserve(args.concurrency);
+      for (int worker = 0; worker < args.concurrency; ++worker) {
+        workers.emplace_back([&, worker]() {
+          ready_count.fetch_add(1);
+          while (!begin.load()) std::this_thread::yield();
+          try {
+            for (int index = worker; index < args.iterations; index += args.concurrency) {
+              OrtValue* worker_output = nullptr;
+              const auto start = std::chrono::steady_clock::now();
+              check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &worker_output));
+              const auto end = std::chrono::steady_clock::now();
+              latencies_ns[index] = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+              api->ReleaseValue(worker_output);
+            }
+          } catch (...) {
+            std::lock_guard<std::mutex> lock(error_mutex);
+            if (!worker_error) worker_error = std::current_exception();
+          }
+        });
+      }
+      while (ready_count.load() < args.concurrency) std::this_thread::yield();
+      const auto measured_start = std::chrono::steady_clock::now();
+      begin.store(true);
+      for (auto& worker : workers) worker.join();
+      measured_wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+          std::chrono::steady_clock::now() - measured_start).count();
+      if (worker_error) std::rethrow_exception(worker_error);
     }
-    const auto measured_wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::steady_clock::now() - measured_start).count();
     if (!args.done_file.empty()) {
       std::ofstream done(args.done_file);
       if (!done) throw std::runtime_error("Cannot write done file");
     }
+    if (!output) check(api, api->Run(session, nullptr, input_names, inputs, 1, output_names, 1, &output));
     check(api, api->GetTensorTypeAndShape(output, &output_info));
     ONNXTensorElementDataType type;
     check(api, api->GetTensorElementType(output_info, &type));
@@ -214,13 +260,18 @@ int run(const Args& args) {
     std::vector<int64_t> dimensions(rank);
     check(api, api->GetDimensions(output_info, dimensions.data(), rank));
     check(api, api->GetTensorShapeElementCount(output_info, &count));
-    if (count != 1000) throw std::runtime_error("Expected 1000 output scores");
+    if (count != static_cast<size_t>(args.batch_size) * 1000) throw std::runtime_error("Expected batch x 1000 output scores");
     float* scores = nullptr;
     check(api, api->GetTensorMutableData(output, reinterpret_cast<void**>(&scores)));
     for (size_t i = 0; i < count; ++i) {
       if (!std::isfinite(scores[i])) throw std::runtime_error("Non-finite output score");
     }
-    const auto top1 = static_cast<size_t>(std::max_element(scores, scores + count) - scores);
+    std::vector<size_t> top1_indices(args.batch_size);
+    for (int i = 0; i < args.batch_size; ++i) {
+      const float* first = scores + static_cast<size_t>(i) * 1000;
+      top1_indices[i] = static_cast<size_t>(std::max_element(first, first + 1000) - first);
+    }
+    const auto top1 = top1_indices[0];
     if (!args.output.parent_path().empty()) fs::create_directories(args.output.parent_path());
     std::ofstream json(args.output);
     if (!json) throw std::runtime_error("Cannot write output: " + args.output.string());
@@ -230,10 +281,16 @@ int run(const Args& args) {
          << "  \"output_name\": \"" << output_name << "\",\n"
          << "  \"output_shape\": [";
     for (size_t i = 0; i < rank; ++i) json << (i ? ", " : "") << dimensions[i];
-    json << "],\n  \"top1_index\": " << top1 << ",\n  \"scores\": [";
+    json << "],\n  \"top1_index\": " << top1 << ",\n  \"top1_indices\": [";
+    for (size_t i = 0; i < top1_indices.size(); ++i) json << (i ? ", " : "") << top1_indices[i];
+    json << "],\n  \"scores\": [";
     json << std::setprecision(9);
     for (size_t i = 0; i < count; ++i) json << (i ? ", " : "") << scores[i];
-    json << "],\n  \"warmup_runs\": " << args.warmup
+    json << "],\n  \"batch_size\": " << args.batch_size
+         << ",\n  \"concurrency\": " << args.concurrency
+         << ",\n  \"intra_threads\": " << args.intra_threads
+         << ",\n  \"inter_threads\": 1"
+         << ",\n  \"warmup_runs\": " << args.warmup
          << ",\n  \"iterations\": " << args.iterations << ",\n  \"latencies_ns\": [";
     for (size_t i = 0; i < latencies_ns.size(); ++i) json << (i ? ", " : "") << latencies_ns[i];
     json << "],\n  \"measured_wall_ns\": " << measured_wall_ns << "\n}\n";

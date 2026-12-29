@@ -137,15 +137,21 @@ def stats(result: dict, memory: dict, config: dict) -> dict:
     if np.any(timings <= 0) or result["measured_wall_ns"] <= 0:
         raise ValueError("Runner returned invalid timing values")
     ms = timings / 1_000_000
+    batch_size = result["batch_size"]
+    requests_per_second = result["iterations"] * 1_000_000_000 / result["measured_wall_ns"]
     return {
         "runner": result["runner"],
+        "batch_size": batch_size,
+        "concurrency": result["concurrency"],
+        "intra_threads": result["intra_threads"],
         "sample_count": int(timings.size),
         "mean_ms": float(np.mean(ms)),
         "p50_ms": float(np.percentile(ms, 50, method="linear")),
         "p95_ms": float(np.percentile(ms, 95, method="linear")),
         "p99_ms": float(np.percentile(ms, 99, method="linear")),
         "measured_wall_s": result["measured_wall_ns"] / 1_000_000_000,
-        "images_per_second": result["iterations"] * 1_000_000_000 / result["measured_wall_ns"],
+        "requests_per_second": requests_per_second,
+        "images_per_second": requests_per_second * batch_size,
         **memory,
     }
 
