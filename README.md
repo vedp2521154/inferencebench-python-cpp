@@ -12,7 +12,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe scripts\run_demo.py
 ```
 
-The demo runs four smoke checks in order: Python/C++ output agreement, a short benchmark, a dynamic-batch/thread/concurrency experiment, and an FP32-versus-INT8 experiment. It stops on a failed check. Results go to timestamped directories under `results/`; SVG charts go to `results/demo-charts/`. Run the [full Milestone 3](#milestone-3-fair-comparison) and [full Milestone 4](#milestone-4-int8-optimization) commands for the reported repetitions and sample counts. The [Windows CI smoke run](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52439876173) verifies the individual steps; the release workflow also runs this single demo command on a fresh checkout.
+The demo runs four smoke checks in order: Python/C++ output agreement, a short benchmark, a dynamic-batch/thread/concurrency experiment, and an FP32-versus-INT8 experiment. It stops on a failed check. Results go to timestamped directories under `results/`; SVG charts go to `results/demo-charts/`. Run the [full Milestone 3](#milestone-3-fair-comparison) and [full Milestone 4](#milestone-4-int8-optimization) commands for the reported repetitions and sample counts. The [Windows CI release-demo run](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52444128185) passed on a fresh checkout and saved its raw results and charts as an artifact.
 
 ### Example findings
 
