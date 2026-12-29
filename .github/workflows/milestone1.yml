@@ -24,6 +24,7 @@ jobs:
       - name: Run repeated comparison smoke experiment
         run: python scripts/run_milestone3.py --config configs/milestone3-smoke.json
       - name: Save benchmark artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: milestone2-smoke-results

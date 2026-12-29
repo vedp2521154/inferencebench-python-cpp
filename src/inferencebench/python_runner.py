@@ -61,6 +61,8 @@ def run(
     wait_for_start(ready_file, start_file)
     for _ in range(warmup):
         session.run([outputs[0].name], feed)
+    if warmup:
+        print(f"Python warm-up complete: batch={batch_size}, threads={intra_threads}, concurrency={concurrency}", flush=True)
     latencies_ns = [0] * iterations
     if concurrency == 1:
         measured_start = time.perf_counter_ns()

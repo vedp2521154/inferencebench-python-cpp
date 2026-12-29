@@ -98,7 +98,10 @@ def run_child(name: str, command: list[str], run_dir: Path, config: dict) -> tup
                 output, _ = child.communicate()
                 raise RuntimeError(f"{name} exited during benchmark:\n{output}")
             if time.monotonic() >= deadline:
-                raise TimeoutError(f"{name} benchmark timed out")
+                child.kill()
+                output, _ = child.communicate()
+                (run_dir / f"{name}.log").write_text(output, encoding="utf-8")
+                raise TimeoutError(f"{name} benchmark timed out; runner output:\n{output}")
             time.sleep(0.005)
         stop.set()
         sampler.join(timeout=2)

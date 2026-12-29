@@ -32,7 +32,10 @@ def main() -> None:
     onnx.save(model, OUTPUT)
 
     source_session = ort.InferenceSession(str(SOURCE), providers=["CPUExecutionProvider"])
-    dynamic_session = ort.InferenceSession(str(OUTPUT), providers=["CPUExecutionProvider"])
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
+    dynamic_session = ort.InferenceSession(str(OUTPUT), sess_options=options, providers=["CPUExecutionProvider"])
     image = np.fromfile(TENSOR, dtype="<f4").reshape(1, 3, 224, 224)
     reference = source_session.run(None, {source_session.get_inputs()[0].name: image})[0]
     errors = {}
@@ -42,6 +45,8 @@ def main() -> None:
         expected = np.repeat(reference, batch, axis=0)
         if result.shape != (batch, 1000, 1, 1) or not np.allclose(result, expected, atol=1e-4, rtol=1e-4):
             raise ValueError(f"Dynamic batch {batch} failed output validation: {result.shape}")
+        for _ in range(8):
+            dynamic_session.run(None, {dynamic_session.get_inputs()[0].name: images})
         errors[str(batch)] = float(np.max(np.abs(result - expected)))
     metadata = {
         "source_sha256": sha256(SOURCE),
