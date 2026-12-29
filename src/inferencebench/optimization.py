@@ -146,7 +146,7 @@ def write_report(path: Path, summary: list[dict], quality: dict, metadata: dict)
              f"INT8 {metadata['models']['int8']['size_bytes'] / 1048576:.2f} MiB.", "",
              f"INT8 uses static QDQ quantization of Conv operators, MinMax calibration on "
              f"{metadata['config']['calibration_samples']} synthetic images, unsigned 8-bit activations, "
-             f"signed 8-bit per-channel weights. Calibration and evaluation seeds are disjoint.", "",
+             f"signed 8-bit per-tensor weights. Calibration and evaluation seeds are disjoint.", "",
              f"Evaluation top-1 agreement with FP32: {quality['top1_agreement_count']}/{quality['sample_count']} "
              f"({quality['top1_agreement_rate']:.1%}); mean absolute score difference "
              f"{quality['mean_absolute_score_error']:.6g}; largest absolute score difference "
@@ -192,7 +192,7 @@ def main() -> None:
     calibration = [sample_tensor(i, "calibration") for i in range(config["calibration_samples"])]
     quantize_static(fp32, int8, TensorReader(input_name, calibration), quant_format=QuantFormat.QDQ,
                     activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
-                    calibrate_method=CalibrationMethod.MinMax, per_channel=True,
+                    calibrate_method=CalibrationMethod.MinMax, per_channel=False,
                     op_types_to_quantize=["Conv"])
     evaluation = [sample_tensor(i, "evaluation") for i in range(config["evaluation_samples"])]
     quality, quality_rows = evaluate(fp32, int8, evaluation)
@@ -213,7 +213,7 @@ def main() -> None:
                  "evaluation_seeds": [20000, 20000 + len(evaluation) - 1],
                  "calibration_tensor_sha256": [hashlib.sha256(t.tobytes()).hexdigest() for t in calibration]},
         "quantization": {"format": "QDQ", "operators": ["Conv"], "calibration": "MinMax",
-                         "activations": "QUInt8", "weights": "QInt8", "per_channel": True},
+                         "activations": "QUInt8", "weights": "QInt8", "per_channel": False},
         "environment": {"platform": platform.platform(), "processor": platform.processor(),
                         "logical_cpu_count": os.cpu_count(), "ram_bytes": psutil.virtual_memory().total,
                         "python_version": platform.python_version(), "onnxruntime_version": ort.__version__,
