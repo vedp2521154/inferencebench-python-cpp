@@ -157,6 +157,7 @@ def main() -> None:
             "onnxruntime_version": ort.__version__,
             "provider": "CPUExecutionProvider",
             "inter_op_threads": 1,
+            "ort_log_severity": "error",
         },
     }
     (run_dir / "run_config.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

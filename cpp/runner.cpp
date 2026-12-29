@@ -171,6 +171,7 @@ int run(const Args& args) {
     check(api, api->CreateSessionOptions(&options));
     check(api, api->SetIntraOpNumThreads(options, args.intra_threads));
     check(api, api->SetInterOpNumThreads(options, 1));
+    check(api, api->SetSessionLogSeverityLevel(options, 3));
 #ifdef _WIN32
     const auto model_path = args.model.wstring();
 #else

@@ -28,6 +28,9 @@ def main() -> None:
             raise ValueError("Expected the source model to have a fixed batch of 1")
         dimension.ClearField("dim_value")
         dimension.dim_param = "batch"
+    # The source export also carries fixed-batch intermediate shape hints.
+    # ORT can infer these again from the symbolic input at load time.
+    model.graph.ClearField("value_info")
     onnx.checker.check_model(model)
     onnx.save(model, OUTPUT)
 
@@ -51,7 +54,7 @@ def main() -> None:
     metadata = {
         "source_sha256": sha256(SOURCE),
         "dynamic_sha256": sha256(OUTPUT),
-        "transformation": "replace first input and output dimension 1 with symbolic batch; weights and operators unchanged",
+        "transformation": "replace first input and output dimension 1 with symbolic batch and remove stale intermediate shape hints; weights and operators unchanged",
         "validated_batch_sizes": [1, 2, 4],
         "max_abs_errors": errors,
         "onnx_version": onnx.__version__,

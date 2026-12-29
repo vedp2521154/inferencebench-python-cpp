@@ -50,6 +50,7 @@ def run(
     options = ort.SessionOptions()
     options.intra_op_num_threads = intra_threads
     options.inter_op_num_threads = 1
+    options.log_severity_level = 3
     session = ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
     inputs, outputs = session.get_inputs(), session.get_outputs()
     if len(inputs) != 1 or len(outputs) != 1:

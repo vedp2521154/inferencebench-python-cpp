@@ -1,0 +1,27 @@
+name: Full milestone 3 comparison
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/milestone3-full.yml
+
+jobs:
+  windows-comparison:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install project and model tools
+        run: python -m pip install -e ".[model]"
+      - name: Run full repeated comparison
+        run: python scripts/run_milestone3.py --config configs/milestone3.json
+      - name: Save full experiment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone3-full-results
+          path: results/experiment-*/
