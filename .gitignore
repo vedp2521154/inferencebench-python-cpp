@@ -5,5 +5,6 @@ __pycache__/
 build/
 third_party/onnxruntime/
 models/*.onnx
+models/*-dynamic.json
 data/generated/
 results/

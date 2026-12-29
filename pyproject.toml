@@ -14,5 +14,8 @@ dependencies = [
 requires = ["setuptools>=70"]
 build-backend = "setuptools.build_meta"
 
+[project.optional-dependencies]
+model = ["onnx==1.24.0"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
