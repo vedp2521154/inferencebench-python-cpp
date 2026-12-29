@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-label="Batch throughput">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="34" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#152238">Batch throughput</text>
+<text x="24" y="59" font-family="Arial,sans-serif" font-size="13" fill="#506078">Milestone 3 · median of 3 runs · concurrency 1</text>
+<text x="290" y="82" font-family="Arial,sans-serif" font-size="12" fill="#506078">Images per second · axis starts at zero</text>
+<text x="278" y="120" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">Batch 1, 1 thread, python</text>
+<rect x="290" y="102" width="269.33" height="24" fill="#405b9a" rx="3"/>
+<text x="567.33" y="120" font-family="Arial,sans-serif" font-size="13" fill="#152238">341.51</text>
+<text x="278" y="162" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">Batch 1, 1 thread, cpp</text>
+<rect x="290" y="144" width="272.81" height="24" fill="#405b9a" rx="3"/>
+<text x="570.81" y="162" font-family="Arial,sans-serif" font-size="13" fill="#152238">345.92</text>
+<text x="278" y="204" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">Batch 4, 2 thread, python</text>
+<rect x="290" y="186" width="459.09" height="24" fill="#405b9a" rx="3"/>
+<text x="757.09" y="204" font-family="Arial,sans-serif" font-size="13" fill="#152238">582.12</text>
+<text x="278" y="246" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">Batch 4, 2 thread, cpp</text>
+<rect x="290" y="228" width="456.35" height="24" fill="#405b9a" rx="3"/>
+<text x="754.35" y="246" font-family="Arial,sans-serif" font-size="13" fill="#152238">578.65</text>
+<line x1="290" y1="94" x2="290" y2="293" stroke="#738197"/>
+<text x="24" y="315" font-family="Arial,sans-serif" font-size="12" fill="#506078">Blue: FP32 or baseline runner · Teal: INT8 where applicable</text>
+</svg>

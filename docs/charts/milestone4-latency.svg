@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="498" viewBox="0 0 900 498" role="img" aria-label="FP32 versus INT8 latency">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="34" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#152238">FP32 versus INT8 latency</text>
+<text x="24" y="59" font-family="Arial,sans-serif" font-size="13" fill="#506078">Milestone 4 · median of 3 runs · batch 1</text>
+<text x="290" y="82" font-family="Arial,sans-serif" font-size="12" fill="#506078">Median p50 inference latency (ms); lower is better · axis starts at zero</text>
+<text x="278" y="120" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">1 thread, python, FP32</text>
+<rect x="290" y="102" width="459.09" height="24" fill="#405b9a" rx="3"/>
+<text x="757.09" y="120" font-family="Arial,sans-serif" font-size="13" fill="#152238">2.86</text>
+<text x="278" y="162" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">1 thread, python, INT8</text>
+<rect x="290" y="144" width="336.25" height="24" fill="#167a78" rx="3"/>
+<text x="634.25" y="162" font-family="Arial,sans-serif" font-size="13" fill="#152238">2.10</text>
+<text x="278" y="204" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">1 thread, cpp, FP32</text>
+<rect x="290" y="186" width="445.67" height="24" fill="#405b9a" rx="3"/>
+<text x="743.67" y="204" font-family="Arial,sans-serif" font-size="13" fill="#152238">2.78</text>
+<text x="278" y="246" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">1 thread, cpp, INT8</text>
+<rect x="290" y="228" width="348.82" height="24" fill="#167a78" rx="3"/>
+<text x="646.82" y="246" font-family="Arial,sans-serif" font-size="13" fill="#152238">2.18</text>
+<text x="278" y="288" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">2 thread, python, FP32</text>
+<rect x="290" y="270" width="248.59" height="24" fill="#405b9a" rx="3"/>
+<text x="546.59" y="288" font-family="Arial,sans-serif" font-size="13" fill="#152238">1.55</text>
+<text x="278" y="330" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">2 thread, python, INT8</text>
+<rect x="290" y="312" width="224.20" height="24" fill="#167a78" rx="3"/>
+<text x="522.20" y="330" font-family="Arial,sans-serif" font-size="13" fill="#152238">1.40</text>
+<text x="278" y="372" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">2 thread, cpp, FP32</text>
+<rect x="290" y="354" width="245.58" height="24" fill="#405b9a" rx="3"/>
+<text x="543.58" y="372" font-family="Arial,sans-serif" font-size="13" fill="#152238">1.53</text>
+<text x="278" y="414" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#152238">2 thread, cpp, INT8</text>
+<rect x="290" y="396" width="228.30" height="24" fill="#167a78" rx="3"/>
+<text x="526.30" y="414" font-family="Arial,sans-serif" font-size="13" fill="#152238">1.42</text>
+<line x1="290" y1="94" x2="290" y2="461" stroke="#738197"/>
+<text x="24" y="483" font-family="Arial,sans-serif" font-size="12" fill="#506078">Blue: FP32 or baseline runner · Teal: INT8 where applicable</text>
+</svg>

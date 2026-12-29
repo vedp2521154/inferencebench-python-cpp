@@ -1,6 +1,34 @@
 # InferenceBench
 
-InferenceBench is a Python and C++ ONNX inference benchmarking project. **Milestone 1 is verified:** both language runners run the same pretrained SqueezeNet model and prepared input tensor, then compare all 1,000 output scores and the top-1 prediction. Milestone 2 adds warm-up, repeated inference timing, process-memory sampling, and JSON/CSV reports.
+InferenceBench is a reproducible CPU inference benchmark using **Python and C++ with the same ONNX Runtime engine**. It checks output agreement, measures latency, throughput and process memory, sweeps batch/thread/concurrency settings, and compares FP32 with a calibrated INT8 model. All five milestones are implemented.
+
+## Run the complete demo
+
+Requirements: 64-bit Python 3.11+, a C++17 compiler (Visual Studio Build Tools C++ workload on Windows), and internet access for the hash-pinned model and C API headers.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[model]"
+.\.venv\Scripts\python.exe scripts\run_demo.py
+```
+
+The demo runs four smoke checks in order: Python/C++ output agreement, a short benchmark, a dynamic-batch/thread/concurrency experiment, and an FP32-versus-INT8 experiment. It stops on a failed check. Results go to timestamped directories under `results/`; SVG charts go to `results/demo-charts/`. Run the [full Milestone 3](#milestone-3-fair-comparison) and [full Milestone 4](#milestone-4-int8-optimization) commands for the reported repetitions and sample counts. The [Windows CI smoke run](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52439876173) verifies the individual steps; the release workflow also runs this single demo command on a fresh checkout.
+
+### Example findings
+
+These charts come from the full Windows CI experiments, not the shorter demo. Regenerate them from the checked-in CSV snapshots with:
+
+```powershell
+.\.venv\Scripts\python.exe -m inferencebench.charts --milestone3-summary docs\data\milestone3-summary.csv --milestone4-summary docs\data\milestone4-summary.csv --output-dir docs\charts
+```
+
+![Milestone 3 throughput](docs/charts/milestone3-throughput.svg)
+
+![Milestone 4 FP32 versus INT8 latency](docs/charts/milestone4-latency.svg)
+
+The FP32 model was 4.72 MiB; calibrated INT8 was 1.23 MiB. On the recorded CI CPU, one-thread median p50 latency improved from 2.864 to 2.098 ms in Python and 2.780 to 2.176 ms in C++. Top-1 agreement was 13/16 **unlabeled synthetic** evaluation images. This is prediction agreement, not classification accuracy. See the [Milestone 3 report](docs/milestone3-example.md) and [Milestone 4 report](docs/milestone4-example.md) for the full settings, variation, and limits.
+
+For a concise architecture explanation and evidence-based resume bullets, see the [interview guide](docs/INTERVIEW.md).
 
 ## Milestone 1 quick start
 
@@ -25,11 +53,11 @@ The command succeeds only if the model and header hashes match, both runners com
 - Pretrained [ONNX Model Zoo SqueezeNet 1.0, opset 12](https://huggingface.co/onnxmodelzoo/squeezenet1.0-12), listed with an Apache-2.0 license. The downloader verifies SHA-256 `dec81a8684617770b3cf13fadc1d92565d1d453d23935fc6388b792d99c992bd`.
 - Input: one RGB image, resized so the shorter edge is 256 pixels, center cropped to 224 × 224, scaled to `[0,1]`, normalized with the model card's ImageNet mean and standard deviation, and serialized as little-endian NCHW float32. Python and C++ consume **the same tensor bytes**.
 - Runtime: ONNX Runtime `1.31.0` CPU execution in both processes. The C++ runner uses its C ABI from C++ to load the same runtime library that the Python wheel provides.
-- This ONNX model has a fixed batch dimension of 1. Milestone 3 will need a separately validated dynamic-batch model or an explicit fixed-batch experiment design before batch-size sweeps can be claimed.
+- The original ONNX model has a fixed batch dimension of 1. Milestone 3 generates and validates a separate dynamic-batch variant before sweeping batch sizes.
 
 ## Project plan
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the target design and all five milestones. Performance numbers are deliberately absent from Milestone 1; fair timing, memory measurement, and repeatable reports belong to later milestones.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and milestone boundaries. Milestone 1 verifies inference correctness; performance measurements and their limits appear in later reports.
 
 ## Milestone 2 benchmark
 
