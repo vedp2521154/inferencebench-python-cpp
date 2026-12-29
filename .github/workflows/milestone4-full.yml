@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - .github/workflows/milestone4-full.yml
+      - src/inferencebench/optimization.py
+      - configs/milestone4.json
 
 jobs:
   windows-optimization:
