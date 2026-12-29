@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "calibration_samples": 8,
+  "evaluation_samples": 8,
+  "intra_threads": [1],
+  "repetitions": 2,
+  "warmup_runs": 2,
+  "iterations": 10,
+  "sample_interval_ms": 5
+}

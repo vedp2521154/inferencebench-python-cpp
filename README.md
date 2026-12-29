@@ -72,3 +72,18 @@ The smoke experiment is a validation workload, not a published hardware ranking.
 
 **Milestone 3 verification:** the [full Windows CI matrix](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52435787782) passed 36 paired conditions (72 runner runs), including batch 4 and three repetitions per setting. See the checked-in [example report](docs/milestone3-example.md) for measured values, variation, and limitations. The CI run also provides all raw results as a downloadable artifact.
 
+## Milestone 4 INT8 optimization
+
+Install the model tools and run the FP32 versus INT8 experiment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[model]"
+.\.venv\Scripts\python.exe scripts\run_milestone4.py
+```
+
+For a shorter validation run, pass `--config configs/milestone4-smoke.json`. The command fetches the pinned original SqueezeNet model, prepares the shared benchmark tensor, builds the C++ runner, and produces a calibrated INT8 QDQ model. Calibration uses 16 deterministic generated images in the full experiment. The quantizer targets Conv operators with MinMax calibration, unsigned 8-bit activations, and signed 8-bit per-channel weights. A separate set of 16 generated images is used for evaluation; calibration and evaluation seeds never overlap.
+
+Each `results/optimization-<UTC timestamp>/` directory contains the generated INT8 model, `run_config.json` with model/input hashes and calibration settings, `evaluation.csv`/`evaluation.json` with per-image and overall FP32-to-INT8 top-1 agreement and score drift, all raw Python/C++ benchmark JSON files, `measurements.csv`, `summary.csv`/`summary.json`, and `report.md`. The full experiment compares both models on both runners with ORT intra-op threads 1 and 2, three repetitions, five warm-ups, and 100 measured inferences per run. Model order and language order alternate by repetition. Each model's Python/C++ outputs are checked before the benchmark row is accepted.
+
+The report includes model file size, p50/p95/p99 inference latency, images/second, and sampled peak process memory. The evaluation images have **no labels**. Top-1 agreement with FP32 is a measure of prediction stability, **not classification accuracy**. Synthetic shapes also do not establish real-image quality; labeled real images would be required for that claim. As in earlier milestones, Windows Application Control may block local C++ execution on this machine; GitHub Actions runs the complete experiment.
+

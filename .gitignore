@@ -6,5 +6,6 @@ build/
 third_party/onnxruntime/
 models/*.onnx
 models/*-dynamic.json
+models/*-int8.json
 data/generated/
 results/

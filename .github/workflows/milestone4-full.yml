@@ -1,0 +1,27 @@
+name: Full milestone 4 optimization
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/milestone4-full.yml
+
+jobs:
+  windows-optimization:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install project and quantization tools
+        run: python -m pip install -e ".[model]"
+      - name: Run full FP32 versus INT8 experiment
+        run: python scripts/run_milestone4.py --config configs/milestone4.json
+      - name: Save complete experiment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone4-full-results
+          path: results/optimization-*/
