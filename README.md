@@ -70,3 +70,5 @@ Each run creates `results/experiment-<UTC timestamp>/` with the exact batch inpu
 
 The smoke experiment is a validation workload, not a published hardware ranking. CI machines vary; generated inputs repeat one image; process memory is sampled and can miss short peaks. The report lists these limits beside the measured values. This machine's Windows Application Control may block local C++ execution, so the GitHub Actions result is the end-to-end verification here.
 
+**Milestone 3 verification:** the [full Windows CI matrix](https://github.com/vedp2521154/inferencebench-python-cpp/actions/runs/52435787782) passed 36 paired conditions (72 runner runs), including batch 4 and three repetitions per setting. See the checked-in [example report](docs/milestone3-example.md) for measured values, variation, and limitations. The CI run also provides all raw results as a downloadable artifact.
+
